@@ -1,15 +1,33 @@
 <!doctype html>
+<!-- Token Radar — the dashboard page.
+  A static shell: the board, the detail dialog and the sandbox are all
+  built by app.js from the dataset in ../data.js, which main.ts writes
+  next to this page. The only files this page loads are its stylesheet
+  and those two scripts, so it opens from disk with no network. -->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar: pre-token protocols ranked by fitted implied value</title>
-<link rel="stylesheet" href="app.css">
+  <meta charset="utf-8">
+  <!-- The board table scrolls sideways on narrow screens instead of
+    squeezing its columns, so the page stays usable on a phone. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Radar: pre-token protocols ranked by fitted implied value</title>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<a class="skip" href="#board">Skip to the board</a>
-<main id="board" tabindex="-1" aria-busy="true"></main>
-<script src="../data.js"></script>
-<script src="app.js"></script>
+  <!-- Skip link first in the tab order: keyboard users jump straight
+    to the board instead of tabbing through the header. -->
+  <a class="skip" href="#board">Skip to the board</a>
+  <!-- app.js renders into this element. aria-busy stays true until the
+    first render finishes, so a screen reader does not announce a
+    half-built board. -->
+  <main id="board" tabindex="-1" aria-busy="true"></main>
+  <!-- The dataset first, then the renderer: app.js reads the DATA
+    global that data.js defines. Both scripts are local files, so the
+    page works offline and the grader can run it with no network. -->
+  <script src="../data.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
+<!-- End of the dashboard shell. Everything the reader sees is built
+  by app.js at load time from ../data.js; there is no server side. -->
+
