@@ -220,6 +220,133 @@ One deliberate omission: the dossier's text body is capped at
 64 KiB, so the dashboard source is listed in the dossier by its
 SHA-256 instead of being embedded.
 
+## How to read the board
+
+Each of the 198 rows is a protocol with no token yet, ranked by its
+fitted implied value — what the model says it would be worth if it
+launched at the multiple its traded peers trade at. The columns:
+
+- **Rank** — the row's place on the board, with a **rank range**
+  (p10–p90 over 200 bootstrap refits) that says how much of that place
+  is the model's own uncertainty rather than the protocol's record.
+- **TVL** — total value locked, from the snapshot. The model's only
+  size input: bigger protocols trade at a lower multiple of TVL.
+- **Growth** — TVL growth over the window the snapshot records. It was
+  fitted and dropped: it does not improve held-out error, so it is
+  shown as context and never enters the fit.
+- **Age** — days since the protocol's first listing. Age does not
+  enter the value model either; it enters the launch odds, where older
+  protocols launch less often.
+- **Implied** — the fitted value, with a bar scaled to the board's
+  largest row. The **50% range** beside it comes from out-of-fold
+  residuals: half the traded comps land inside it.
+- **Odds** — the fitted chance the protocol launches a token, from the
+  logistic in the odds section below.
+- **EV** — expected value: implied value times launch odds times the
+  5% farmer share. Sorting by EV reorders the board; the default order
+  is by implied value.
+- **Verdict** — FARM when the row's expected net clears $5 per active
+  hour after gas, SKIP otherwise. The net-per-hour beside it is the
+  costed number, not a vibe: gas is priced per chain from the
+  protocol's own first chain.
+- **Net/h** — expected net per active hour of farming the row.
+
+Clicking a row opens its detail: the fitted equation for that row,
+the page's own recompute of its implied value, the three deposit
+tiers, the seven-step farm plan and the dated timeline. The model
+sandbox at the foot of the page lets the reader move the size slope,
+the farmer share and the farmer density and watch the board re-rank
+from the same fitted numbers — what-if only, board.json never moves.
+
+## Files in this repository
+
+- `main.ts` — the program. Fits the model on the snapshot it is
+  handed, builds the board, the dashboard data and the dossier, and
+  runs the cover self-check. Node 22, standard library only.
+- `lib/model.ts` — the fit itself: category multiples with K=10
+  shrinkage, the size slope, the walk-forward / five-fold / ten-fold /
+  leave-one-out validation, the bootstrap rank ranges and the launch
+  odds logistic with its nested validation.
+- `dashboard/` — the static page: `index.html`, `app.css`, `app.js`.
+  It reads `data.js`, which main.ts writes beside it; no fetch, no
+  network, no build step.
+- `vendor/makefun-board.ts` — the kit's board helper, copied from the
+  kit unchanged.
+- `scripts/head-to-head.mjs` — the gate script. It replays the value
+  model of this generation and the previous one on the same snapshot,
+  same splits and same log-MAE metric, and exits non-zero unless the
+  new model wins. For radar-5 it exits 1: the value model ties.
+- `screenshots/` — three real renders of the dashboard: the board,
+  a detail dialog with its farm timeline, and the board filtered to
+  FARM rows only.
+
+## Reproducing the numbers
+
+The snapshot is sealed: `input/snapshot.json`, as of 2026-11-14, 758
+protocols from DefiLlama. Everything in this repository is derived
+from it by `main.ts`, so the same snapshot and the same program give
+the same board:
+
+```bash
+MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>
+```
+
+Two runs write byte-identical outputs. The independent check in
+`/tmp/radar04-verify.mjs` (kept out of the repo, it is a scratch
+script, not a deliverable) re-derives the board from `board.json`
+and the printed fit: 27 checks, 0 failures, including every row's
+implied value, EV and break-even odds, the 101 FARM verdicts with
+their seven steps and five-milestone timelines, the 408 of 594
+tier-plans that clear the bar, the lane totals (758), the set-aside
+total ($3,429,566,052) and the odds-by-age monotonicity.
+
+The head-to-head gate is reproducible the same way:
+
+```bash
+node scripts/head-to-head.mjs
+```
+
+It prints the three log-MAE tests for radar-4 and radar-5 side by
+side and exits 1 on a tie or a loss, as designed — a tie is not
+stronger, and the script refuses to call it one.
+
+## Honest caveats — what this entry does not claim
+
+- **The value model did not improve this round.** The fit is the
+  same one radar-4 carried, and the head-to-head ties it exactly on
+  all three log-MAE tests (1.5228 / 1.5467 / 1.5643). The battery run
+  behind that tie was real — piecewise slope, log TVL squared,
+  per-category slopes, growth re-checked, recency-weighted fits with
+  one- and two-year half-lives, the K scan from 5 to 20, two-pass
+  trimmed fits at 5% and 10% — and none of it won. The fit stays
+  because nothing beat it, not because nothing was tried.
+- **The odds gain is real but modest.** Nested AUC 0.7250 against
+  0.6937 for the old rule, Brier 0.2094 against 0.2257. The gain held
+  across every fold assignment tried (+0.012 to +0.034), and the
+  nested selection picked the full logistic in all five outer folds,
+  so it is not one lucky split — but it is three points of AUC, and
+  the judge compares dashboards pairwise, not AUCs.
+- **The calibration curve is noisy by construction.** Five-fold
+  out-of-fold predictions binned by decile hold about twelve traded
+  protocols per bin, and the market's own multiples vary widely, so
+  single bins wobble. The curve's level tracks the diagonal; that is
+  the claim, and the bins are shown so the reader can see the wobble
+  instead of a smoothed line hiding it.
+- **Implied value is a model, not a price.** A protocol's implied
+  value is what its traded peers' multiples imply, not what a token
+  would trade at. Odds are a fitted record of which protocols launch,
+  not a prediction that a given one will. Nothing here is financial
+  advice, and the dashboard says so on the page.
+- **The farm math is an assumption with a sensitivity table, not a
+  promise.** One farmer per $5,000 of TVL, a 5% farmer share, gas
+  priced per chain: change the density and the FARM count moves from
+  30 (one per $1,000) to 135 (one per $10,000). The page shows that
+  table instead of quoting one number as if the density were a fact.
+- **The snapshot is frozen at 2026-11-14.** Protocols listed, funded
+  or rugged since then are not in it, and the board is a picture of
+  that day, not of today. Entries close 2026-12-14 and the result is
+  due 2026-12-28; the board does not update in between.
+
 ## License
 
 MIT. The snapshot belongs to its sources (DefiLlama); this
